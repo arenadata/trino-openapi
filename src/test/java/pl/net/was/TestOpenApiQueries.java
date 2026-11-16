@@ -1007,7 +1007,7 @@ public class TestOpenApiQueries
         // tables supporting DELETE have a hidden row ID column, which has no source name
         assertQuery(
                 "SELECT name, page FROM fastapi.default.writable_items",
-                "VALUES ('Portal Gun', 1), ('Plumbus', 2)");
+                "VALUES ('Portal Gun', 0), ('Plumbus', 1)");
         assertQuery(
                 "SELECT name FROM fastapi.default.writable_items ORDER BY price LIMIT 1",
                 "VALUES 'Plumbus'");
@@ -1036,7 +1036,7 @@ public class TestOpenApiQueries
     {
         assertQuery(
                 "SELECT name, page FROM fastapi.default.items",
-                "VALUES ('Portal Gun', 1), ('Plumbus', 2)");
+                "VALUES ('Portal Gun', 0), ('Plumbus', 1)");
     }
 
     @Test
@@ -1340,7 +1340,7 @@ public class TestOpenApiQueries
     {
         assertCountedItems("SELECT name FROM fastapi.default.counted_items", 2, "Portal Gun", "Plumbus");
         assertCountedItems("SELECT name FROM fastapi.default.counted_items LIMIT 1", 1, "Portal Gun");
-        assertCountedItems("SELECT name FROM fastapi.default.counted_items WHERE page = 2 LIMIT 1", 1, "Plumbus");
+        assertCountedItems("SELECT name FROM fastapi.default.counted_items WHERE page = 1 LIMIT 1", 1, "Plumbus");
     }
 
     @Test
@@ -1369,7 +1369,7 @@ public class TestOpenApiQueries
     public void maxResultsStopsPagination()
     {
         assertThat(assertCountedItems("SELECT name FROM fastapi.default.max_results_items", 1, "Portal Gun"))
-                .isEqualTo("page=1");
+                .isEqualTo("page=0");
         assertCountedItems("SELECT name FROM fastapi.default.max_results_items LIMIT 5", 1, "Portal Gun");
     }
 

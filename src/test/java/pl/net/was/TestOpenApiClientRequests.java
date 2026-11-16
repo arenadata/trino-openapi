@@ -1662,7 +1662,7 @@ class TestOpenApiClientRequests
         responses.add(respond(200, "{\"results\":[{\"id\":2}]}", "X-Has-More", "false"));
 
         assertThat(getRows(newConfig(withPagination(PAGED_SPEC, "hasMorePath: $response.header#X-Has-More")), "paged", null)).hasSize(2);
-        assertThat(requestUris).containsExactly(URI.create("/paged?page=1"), URI.create("/paged?page=2"));
+        assertThat(requestUris).containsExactly(URI.create("/paged?page=0"), URI.create("/paged?page=1"));
     }
 
     @Test
@@ -1818,7 +1818,7 @@ class TestOpenApiClientRequests
         assertThatThrownBy(() -> getRows(newConfig(PAGED_PATH_PARAMETER_SPEC), "paged", "tenant", "a"))
                 .isInstanceOfSatisfying(TrinoException.class, e -> assertThat(e.getErrorCode()).isEqualTo(OPENAPI_HTTP_ERROR.toErrorCode()))
                 .hasMessage("Request GET %s/a/paged for operation listPaged failed with HTTP 404", baseUri);
-        assertThat(requestUris).containsExactly(URI.create("/a/paged?page=1"), URI.create("/a/paged?page=2"));
+        assertThat(requestUris).containsExactly(URI.create("/a/paged?page=0"), URI.create("/a/paged?page=1"));
     }
 
     @Test

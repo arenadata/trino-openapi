@@ -141,11 +141,11 @@ class TestOpenApiClient
 
         assertThat(client.getSplitsAfterFirstPage(SESSION, table, new ProbeLimit(OptionalInt.of(0)), false))
                 .extracting(split -> getFilter(split, "page"))
-                .containsExactly(2L, 3L);
+                .containsExactly(1L, 2L);
         // the order of parameters is not defined
         assertThat(requests)
                 .extracting(uri -> ImmutableSet.copyOf(Splitter.on('&').split(uri.getQuery())))
-                .containsExactly(ImmutableSet.of("page=1", "size=0"));
+                .containsExactly(ImmutableSet.of("page=0", "size=0"));
     }
 
     @Test
@@ -157,10 +157,10 @@ class TestOpenApiClient
 
         assertThat(client.getSplitsAfterFirstPage(SESSION, table, ProbeLimit.NONE, false))
                 .extracting(split -> getFilter(split, "page"))
-                .containsExactly(2L, 3L);
+                .containsExactly(1L, 2L);
         assertThat(requests)
                 .extracting(URI::getQuery)
-                .containsExactly("page=1");
+                .containsExactly("page=0");
     }
 
     @Test
@@ -172,7 +172,7 @@ class TestOpenApiClient
 
         assertThat(client.getSplitsAfterFirstPage(SESSION, getPagedTable(spec), ProbeLimit.NONE, false))
                 .extracting(split -> getFilter(split, "page"))
-                .containsExactly(2L, 3L, 4L);
+                .containsExactly(1L, 2L, 3L);
     }
 
     @Test
@@ -184,7 +184,7 @@ class TestOpenApiClient
 
         assertThat(client.getSplitsAfterFirstPage(SESSION, getPagedTable(spec), ProbeLimit.NONE, false))
                 .extracting(split -> getFilter(split, "page"))
-                .containsExactly(2L, 3L);
+                .containsExactly(1L, 2L);
     }
 
     @Test

@@ -2,10 +2,10 @@ name: Java CI with Maven
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'develop/**']
   # builds on main save the Maven cache in the scope of the default branch, which pull requests can restore
   push:
-    branches: [main]
+    branches: [main, 'develop/**']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

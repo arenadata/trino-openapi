@@ -153,7 +153,7 @@ class RequestCount(BaseModel):
 
 
 class PageFilter(BaseModel):
-    page: int = 1
+    page: int = 0
 
 
 class DecimalText(BaseModel):
@@ -450,24 +450,25 @@ def get_cached_item_requests() -> CachedItemRequests:
     return cached_item_requests
 
 
+# pages are numbered from 0, like in Spring Data APIs, because the connector requests pages from 0
 @router.get("/items")
 def list_item(page: int = None, per_page: int = None) -> Results:
     if page is None:
-        page = 1
+        page = 0
     if per_page is None:
         per_page = 1
-    offset = (page - 1) * per_page
+    offset = page * per_page
     return Results(
         results=list(items.values())[offset:offset+per_page],
         total_results=len(items))
 
 
 @router.get("/writable_items")
-def list_writable_items(page: int = 1, per_page: int = 1, sort: str = None, direction: str = "asc") -> list[Item]:
+def list_writable_items(page: int = 0, per_page: int = 1, sort: str = None, direction: str = "asc") -> list[Item]:
     results = list(items.values())
     if sort is not None:
         results.sort(key=lambda item: getattr(item, sort), reverse=direction == "desc")
-    offset = (page - 1) * per_page
+    offset = page * per_page
     return results[offset:offset+per_page]
 
 
@@ -478,76 +479,76 @@ def delete_writable_item(item_id: int):
 
 
 @router.get("/clamped_items")
-def list_clamped_items(page: int = 1) -> Results:
+def list_clamped_items(page: int = 0) -> Results:
     # out of range page numbers return the last page, so only the total number of results can end pagination
-    page = min(max(page, 1), len(items))
+    page = min(max(page, 0), len(items) - 1)
     return Results(
-        results=list(items.values())[page - 1:page],
+        results=list(items.values())[page:page + 1],
         total_results=len(items))
 
 
 @router.get("/clamped_sized_items")
-def list_clamped_sized_items(page: int = 1, size: int = 3) -> Results:
+def list_clamped_sized_items(page: int = 0, size: int = 3) -> Results:
     # out of range page numbers return the last page, and the total is not configured in the spec,
     # so only a page with fewer items than requested can end pagination
-    last_page = max(1, -(-len(items) // size))
-    page = min(max(page, 1), last_page)
+    last_page = max(0, -(-len(items) // size) - 1)
+    page = min(max(page, 0), last_page)
     return Results(
-        results=list(items.values())[(page - 1) * size:page * size],
+        results=list(items.values())[page * size:(page + 1) * size],
         total_results=len(items))
 
 
 @router.get("/capped_items")
 @router.get("/exclusive_capped_items")
-def list_capped_items(page: int = 1, size: int = 1) -> Results:
+def list_capped_items(page: int = 0, size: int = 1) -> Results:
     # return at most one item per page, even when asked for more
     size = min(size, 1)
     return Results(
-        results=list(items.values())[(page - 1) * size:page * size],
+        results=list(items.values())[page * size:(page + 1) * size],
         total_results=len(items))
 
 
 # the following endpoints return the last page for out of range page numbers,
 # so each one needs a different signal to end pagination
 @router.get("/has_more_items")
-def list_has_more_items(page: int = 1) -> HasMoreResults:
-    page = min(max(page, 1), len(items))
+def list_has_more_items(page: int = 0) -> HasMoreResults:
+    page = min(max(page, 0), len(items) - 1)
     return HasMoreResults(
-        results=list(items.values())[page - 1:page],
-        has_more=page < len(items))
+        results=list(items.values())[page:page + 1],
+        has_more=page < len(items) - 1)
 
 
 @router.get("/total_pages_items")
-def list_total_pages_items(page: int = 1) -> TotalPagesResults:
-    page = min(max(page, 1), len(items))
+def list_total_pages_items(page: int = 0) -> TotalPagesResults:
+    page = min(max(page, 0), len(items) - 1)
     return TotalPagesResults(
-        results=list(items.values())[page - 1:page],
+        results=list(items.values())[page:page + 1],
         total_pages=len(items))
 
 
 # like servers that cap the page size below the declared default, these return one item per page,
 # and the last page for out of range page numbers, so a short page must not end pagination
 @router.get("/short_page_items")
-def list_short_page_items(page: int = 1, size: int = 3) -> Results:
-    page = min(max(page, 1), len(items))
+def list_short_page_items(page: int = 0, size: int = 3) -> Results:
+    page = min(max(page, 0), len(items) - 1)
     return Results(
-        results=list(items.values())[page - 1:page],
+        results=list(items.values())[page:page + 1],
         total_results=len(items))
 
 
 @router.get("/short_page_has_more_items")
-def list_short_page_has_more_items(page: int = 1, size: int = 3) -> HasMoreResults:
-    page = min(max(page, 1), len(items))
+def list_short_page_has_more_items(page: int = 0, size: int = 3) -> HasMoreResults:
+    page = min(max(page, 0), len(items) - 1)
     return HasMoreResults(
-        results=list(items.values())[page - 1:page],
-        has_more=page < len(items))
+        results=list(items.values())[page:page + 1],
+        has_more=page < len(items) - 1)
 
 
 @router.get("/max_pages_items")
-def list_max_pages_items(page: int = 1) -> Results:
-    page = min(max(page, 1), len(items))
+def list_max_pages_items(page: int = 0) -> Results:
+    page = min(max(page, 0), len(items) - 1)
     return Results(
-        results=list(items.values())[page - 1:page],
+        results=list(items.values())[page:page + 1],
         total_results=len(items))
 
 
@@ -605,7 +606,7 @@ counted_items_requests = RequestCount(requests=0)
 
 
 @router.get("/counted_items")
-def list_counted_items(request: Request, page: int = 1, sort: str = None, direction: str = "asc", name: str = None) -> Results:
+def list_counted_items(request: Request, page: int = 0, sort: str = None, direction: str = "asc", name: str = None) -> Results:
     # save requests, so tests can check how many pages were requested, and with which parameters, using /counted_items_requests
     counted_items_requests.requests += 1
     counted_items_requests.last_query = request.url.query
@@ -615,7 +616,7 @@ def list_counted_items(request: Request, page: int = 1, sort: str = None, direct
         # nulls are last when ascending and first when descending, unlike the Trino default of NULLS LAST
         results.sort(key=lambda item: (getattr(item, sort) is None, getattr(item, sort) or 0), reverse=direction == "desc")
     return Results(
-        results=results[page - 1:page],
+        results=results[page:page + 1],
         total_results=len(results))
 
 
@@ -635,7 +636,7 @@ def create_counted_item(body: NoteBody) -> Item:
 
 
 @router.get("/max_results_items")
-def list_max_results_items(request: Request, page: int = 1) -> Results:
+def list_max_results_items(request: Request, page: int = 0) -> Results:
     # like servers that fail for results past a limit, but without the error, to check that no such page is requested
     return list_counted_items(request, page)
 
@@ -652,7 +653,7 @@ defaulted_item_states = {1: "open", 2: "closed"}
 @router.get("/defaulted_items")
 def list_defaulted_items(
         request: Request,
-        page: int = 1,
+        page: int = 0,
         per_page: int = 1,
         state: Literal["open", "closed", "all"] = "open",
         sort: str = None,
@@ -665,7 +666,7 @@ def list_defaulted_items(
     if sort is not None:
         results.sort(key=lambda item: getattr(item, sort), reverse=direction == "desc")
     return Results(
-        results=results[(page - 1) * per_page:page * per_page],
+        results=results[page * per_page:(page + 1) * per_page],
         total_results=len(results))
 
 
@@ -695,13 +696,13 @@ sorted_fruits_requests = RequestCount(requests=0)
 
 
 @router.get("/sorted_fruits")
-def list_sorted_fruits(request: Request, page: int = 1, sort: str = None, direction: str = "asc") -> FruitResults:
+def list_sorted_fruits(request: Request, page: int = 0, sort: str = None, direction: str = "asc") -> FruitResults:
     # like many servers, sort text ignoring case, so apple comes before Banana, unlike in Trino
     return sort_fruits(request, page, sort, direction, key=str.lower)
 
 
 @router.get("/binary_sorted_fruits")
-def list_binary_sorted_fruits(request: Request, page: int = 1, sort: str = None, direction: str = "asc") -> FruitResults:
+def list_binary_sorted_fruits(request: Request, page: int = 0, sort: str = None, direction: str = "asc") -> FruitResults:
     return sort_fruits(request, page, sort, direction, key=str)
 
 
@@ -713,7 +714,7 @@ def sort_fruits(request: Request, page: int, sort: str, direction: str, key: Cal
     if sort is not None:
         results.sort(key=lambda fruit: key(getattr(fruit, sort)), reverse=direction == "desc")
     return FruitResults(
-        results=results[page - 1:page],
+        results=results[page:page + 1],
         total_results=len(results))
 
 
@@ -740,7 +741,7 @@ def list_owned_items(name: str = None, ownerId: str = None) -> list[OwnedItem]:
 @router.post("/paged_search")
 def paged_search(q: PageFilter) -> Results:
     return Results(
-        results=list(items.values())[q.page - 1:q.page],
+        results=list(items.values())[q.page:q.page + 1],
         total_results=len(items))
 
 
@@ -1062,12 +1063,12 @@ paged_changes_requests = 0
 
 
 @router.get("/paged_changes")
-def list_paged_changes(request: Request, page: int = 1, since: datetime = None, until: datetime = None) -> ChangesResults:
+def list_paged_changes(request: Request, page: int = 0, since: datetime = None, until: datetime = None) -> ChangesResults:
     # count requests, so tests can check how many pages were requested using /paged_changes_requests
     global paged_changes_requests
     paged_changes_requests += 1
     changes = get_changes(request, since, until)
-    return ChangesResults(results=changes[page - 1:page], total_results=len(changes))
+    return ChangesResults(results=changes[page:page + 1], total_results=len(changes))
 
 
 @router.get("/paged_changes_requests")
