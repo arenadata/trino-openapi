@@ -34,7 +34,7 @@ public class OpenApiConnector
         implements Connector
 {
     private final LifeCycleManager lifeCycleManager;
-    private final OpenApiMetadata metadata;
+    private final SpecLoader specLoader;
     private final OpenApiSplitManager splitManager;
     private final OpenApiRecordSetProvider recordSetProvider;
     private final OpenApiPageSinkProvider pageSinkProvider;
@@ -43,14 +43,14 @@ public class OpenApiConnector
     @Inject
     public OpenApiConnector(
             LifeCycleManager lifeCycleManager,
-            OpenApiMetadata metadata,
+            SpecLoader specLoader,
             OpenApiSplitManager splitManager,
             OpenApiRecordSetProvider recordSetProvider,
             OpenApiPageSinkProvider pageSinkProvider,
             OpenApiSessionProperties sessionProperties)
     {
         this.lifeCycleManager = requireNonNull(lifeCycleManager, "lifeCycleManager is null");
-        this.metadata = requireNonNull(metadata, "metadata is null");
+        this.specLoader = requireNonNull(specLoader, "specLoader is null");
         this.splitManager = requireNonNull(splitManager, "splitManager is null");
         this.recordSetProvider = requireNonNull(recordSetProvider, "recordSetProvider is null");
         this.pageSinkProvider = requireNonNull(pageSinkProvider, "pageSinkProvider is null");
@@ -66,7 +66,7 @@ public class OpenApiConnector
     @Override
     public ConnectorMetadata getMetadata(ConnectorSession session, ConnectorTransactionHandle transaction)
     {
-        return metadata;
+        return specLoader.latest().metadata();
     }
 
     @Override

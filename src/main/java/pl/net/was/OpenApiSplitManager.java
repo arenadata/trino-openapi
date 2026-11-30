@@ -37,6 +37,7 @@ import io.trino.spi.predicate.Range;
 import io.trino.spi.predicate.TupleDomain;
 import io.trino.spi.predicate.ValueSet;
 import jakarta.annotation.PreDestroy;
+import pl.net.was.SpecLoader.LoadedSpec;
 
 import java.util.AbstractMap;
 import java.util.HashMap;
@@ -70,8 +71,7 @@ import static pl.net.was.OpenApiSessionProperties.isHttpCacheEnabled;
 public class OpenApiSplitManager
         implements ConnectorSplitManager
 {
-    private final OpenApiSpec spec;
-    private final OpenApiClient client;
+    private final SpecLoader specLoader;
     private final NodeManager nodeManager;
     private final Optional<Double> maxSplitsPerSecond;
     private final Optional<Double> maxScanRequestsPerSecond;
@@ -84,10 +84,9 @@ public class OpenApiSplitManager
     private final ExecutorService executor = newCachedThreadPool(daemonThreadsNamed(OpenApiSplitManager.class.getName() + "-%d"));
 
     @Inject
-    public OpenApiSplitManager(OpenApiSpec spec, OpenApiClient client, NodeManager nodeManager, OpenApiConfig config)
+    public OpenApiSplitManager(SpecLoader specLoader, NodeManager nodeManager, OpenApiConfig config)
     {
-        this.spec = requireNonNull(spec, "spec is null");
-        this.client = requireNonNull(client, "client is null");
+        this.specLoader = requireNonNull(specLoader, "specLoader is null");
         this.nodeManager = requireNonNull(nodeManager, "nodeManager is null");
         this.maxSplitsPerSecond = config.getMaxSplitsPerSecond();
         this.maxScanRequestsPerSecond = config.getMaxScanRequestsPerSecond();
@@ -123,7 +122,7 @@ public class OpenApiSplitManager
     // the join applies dynamic filters anyway, so waiting for them only delays reading a table if no request can send their values, or bounds of their ranges
     private boolean canSendDynamicFilters(OpenApiTableHandle table, Set<ColumnHandle> dynamicFilterColumns)
     {
-        List<OpenApiColumn> columns = spec.getTables().get(table.getSchemaTableName().getTableName());
+        List<OpenApiColumn> columns = specLoader.forTable(table).spec().getTables().get(table.getSchemaTableName().getTableName());
         Set<ColumnHandle> boundParameters = RangePushdown.getBoundParameters(columns, table.getConstraint());
         return columns.stream()
                 .filter(column -> dynamicFilterColumns.contains(column.getHandle()) && !boundParameters.contains(column.getHandle()))
@@ -195,6 +194,9 @@ public class OpenApiSplitManager
             Duration dynamicFilteringWaitTimeout)
     {
         OpenApiTableHandle originalTable = (OpenApiTableHandle) tableHandle;
+        LoadedSpec loadedSpec = specLoader.forTable(originalTable);
+        OpenApiSpec spec = loadedSpec.spec();
+        OpenApiClient client = loadedSpec.client();
         List<OpenApiColumn> columnList = spec.getTables().get(originalTable.getSchemaTableName().getTableName());
         Map<String, OpenApiColumn> columns = columnList.stream()
                 .collect(toMap(OpenApiColumn::getName, identity()));

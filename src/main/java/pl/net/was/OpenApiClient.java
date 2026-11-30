@@ -161,7 +161,7 @@ import static pl.net.was.OpenApiSpec.ROW_ID;
 
 public class OpenApiClient
 {
-    private static final Logger log = Logger.get(OpenApiRecordSetProvider.class);
+    private static final Logger log = Logger.get(OpenApiClient.class);
     // request and response bodies can contain credentials and personal data, so they're logged only when this logger,
     // which is not a child of the connector's package, is enabled on purpose
     private static final Logger bodyLog = Logger.get("trino-openapi-bodies");
@@ -265,7 +265,7 @@ public class OpenApiClient
         // so they're read one after another, in a single split, because servers can return fewer results than requested
         PageGetter pageGetter = offsetColumn.isPresent()
                 ? (page, readResults) -> getPage(credentials, withPage(pagedTable, offsetColumn.get(), readResults), httpPath, pathWithParams.getValue(), page == 1, revalidateCachedResponses)
-                : (page, _) -> getPage(credentials, withPage(pagedTable, pageColumn.get(), page), httpPath, pathWithParams.getValue(), page == 1, revalidateCachedResponses);
+                : (page, _) -> getPage(credentials, withPageNumber(pagedTable, pageColumn.get(), page), httpPath, pathWithParams.getValue(), page == 1, revalidateCachedResponses);
         return pageIterator(
                 pageGetter,
                 split.getFirstPage() - 1,
@@ -384,7 +384,7 @@ public class OpenApiClient
             return Optional.empty();
         }
         return getUnfilteredPageColumn(table, httpPath)
-                .map(pageColumn -> withPage(table, pageColumn, 1));
+                .map(pageColumn -> withPageNumber(table, pageColumn, 1));
     }
 
     public List<OpenApiSplit> getSplitsAfterFirstPage(ConnectorSession session, OpenApiTableHandle table, ProbeLimit probeLimit, boolean revalidateCachedResponses)
@@ -401,7 +401,7 @@ public class OpenApiClient
         // the number of pages can be calculated from the total number of results of a smaller page only if the page size is known,
         // and the total number of pages would be calculated for the smaller page
         if (probeLimit.limit().isPresent() && limitColumn.isPresent() && pageSize.isPresent() && pagination.totalResultsPath().isPresent()) {
-            OpenApiTableHandle probeTable = withLimit(withPage(table, pageColumn, 1), limitColumn.get(), probeLimit.limit().orElseThrow());
+            OpenApiTableHandle probeTable = withLimit(withPageNumber(table, pageColumn, 1), limitColumn.get(), probeLimit.limit().orElseThrow());
             ResultsPage probe = getPage(credentials, probeTable, httpPath, pathWithParams.getValue(), true, revalidateCachedResponses);
             serverPageSize = pageSize.orElseThrow();
             pageCount = probe.totalResults().isPresent() && serverPageSize > 0
@@ -410,7 +410,7 @@ public class OpenApiClient
         }
         else {
             // the first page is also read by its own split, because rows can't be sent in splits
-            ResultsPage firstPage = getPage(credentials, withPage(table, pageColumn, 1), httpPath, pathWithParams.getValue(), true, revalidateCachedResponses);
+            ResultsPage firstPage = getPage(credentials, withPageNumber(table, pageColumn, 1), httpPath, pathWithParams.getValue(), true, revalidateCachedResponses);
             serverPageSize = Iterables.size(firstPage.rows());
             pageCount = getPageCount(firstPage, pageSize);
         }
@@ -425,7 +425,7 @@ public class OpenApiClient
             lastPage = min(lastPage, ceilDiv(pagination.maxResults().orElseThrow(), serverPageSize));
         }
         return LongStream.rangeClosed(2, lastPage)
-                .mapToObj(page -> new OpenApiSplit(withPage(table, pageColumn, page)))
+                .mapToObj(page -> new OpenApiSplit(withPageNumber(table, pageColumn, page)))
                 .collect(toImmutableList());
     }
 
@@ -461,6 +461,14 @@ public class OpenApiClient
                 .filter(column -> column.getRequiresPredicate().containsKey(httpPath) || column.getOptionalPredicate().containsKey(httpPath))
                 .findFirst()
                 .filter(column -> getFilter(column, table.getConstraint()) == null);
+    }
+
+    /**
+     * Restricts the table to a page numbered from 1, sending its number the way Spring Data APIs count pages, from 0.
+     */
+    private static OpenApiTableHandle withPageNumber(OpenApiTableHandle table, OpenApiColumn pageColumn, long page)
+    {
+        return withPage(table, pageColumn, page - 1);
     }
 
     private static OpenApiTableHandle withPage(OpenApiTableHandle table, OpenApiColumn pageColumn, long page)

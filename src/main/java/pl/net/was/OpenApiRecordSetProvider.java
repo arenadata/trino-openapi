@@ -25,6 +25,7 @@ import io.trino.spi.connector.ConnectorTransactionHandle;
 import io.trino.spi.connector.InMemoryRecordSet;
 import io.trino.spi.connector.RecordSet;
 import io.trino.spi.type.Type;
+import pl.net.was.SpecLoader.LoadedSpec;
 
 import java.util.List;
 import java.util.Map;
@@ -39,14 +40,12 @@ import static pl.net.was.OpenApiSessionProperties.isHttpCacheEnabled;
 public class OpenApiRecordSetProvider
         implements ConnectorRecordSetProvider
 {
-    private final OpenApiClient client;
-    private final OpenApiSpec spec;
+    private final SpecLoader specLoader;
 
     @Inject
-    public OpenApiRecordSetProvider(OpenApiClient client, OpenApiSpec spec)
+    public OpenApiRecordSetProvider(SpecLoader specLoader)
     {
-        this.client = client;
-        this.spec = spec;
+        this.specLoader = specLoader;
     }
 
     @Override
@@ -57,7 +56,9 @@ public class OpenApiRecordSetProvider
             ConnectorTableHandle table,
             List<? extends ColumnHandle> list)
     {
-        spec.checkSameSpec((OpenApiTableHandle) table);
+        LoadedSpec loadedSpec = specLoader.forTable((OpenApiTableHandle) table);
+        OpenApiSpec spec = loadedSpec.spec();
+        OpenApiClient client = loadedSpec.client();
         List<OpenApiColumnHandle> columnHandles = list.stream()
                 .map(c -> (OpenApiColumnHandle) c)
                 .toList();

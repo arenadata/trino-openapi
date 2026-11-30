@@ -28,7 +28,6 @@ import io.trino.testing.TestingConnectorSession;
 import io.trino.testing.TestingNodeManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import pl.net.was.authentication.Authentication;
 import pl.net.was.authentication.CatalogCredentials;
 import pl.net.was.authentication.ExtraCredentialProvider;
 
@@ -144,7 +143,7 @@ class TestOpenApiSplitManager
     {
         OpenApiConfig config = newConfig().setDynamicFilteringWaitTimeout(new Duration(5, SECONDS));
         OpenApiSpec spec = createSpec(config);
-        OpenApiSplitManager splitManager = createSplitManager(config, spec);
+        OpenApiSplitManager splitManager = createSplitManager(config);
         ColumnHandle commentId = getColumnHandle(spec, "comment_id");
         // the wait for dynamic filters timed out before the join had all values, so the required parameter has no value
         DynamicFilterSnapshot incomplete = new DynamicFilterSnapshot(TupleDomain.all(), false);
@@ -161,7 +160,7 @@ class TestOpenApiSplitManager
     private int getSplitCount(OpenApiConfig config, Map<String, Object> sessionProperties)
     {
         OpenApiSpec spec = createSpec(config);
-        OpenApiSplitManager splitManager = createSplitManager(config, spec);
+        OpenApiSplitManager splitManager = createSplitManager(config);
         try (ConnectorSplitSource splitSource = splitManager.getSplits(null, createSession(config, sessionProperties), spec.getTableHandle(schemaTableName(SCHEMA_NAME, "items")), Set.of(), Constraint.alwaysTrue())) {
             int splits = 0;
             while (!splitSource.isFinished()) {
@@ -177,7 +176,7 @@ class TestOpenApiSplitManager
     private long getDynamicFilterWaitMillis(OpenApiConfig config, Map<String, Object> sessionProperties, String dynamicFilterColumn)
     {
         OpenApiSpec spec = createSpec(config);
-        OpenApiSplitManager splitManager = createSplitManager(config, spec);
+        OpenApiSplitManager splitManager = createSplitManager(config);
         OpenApiTableHandle table = spec.getTableHandle(schemaTableName(SCHEMA_NAME, "comments"));
         ColumnHandle column = getColumnHandle(spec, dynamicFilterColumn);
         try (ConnectorSplitSource splitSource = splitManager.getSplits(null, createSession(config, sessionProperties), table, Set.of(column), Constraint.alwaysTrue())) {
@@ -198,14 +197,13 @@ class TestOpenApiSplitManager
     }
 
     // the split manager doesn't send requests to create splits in these tests
-    private static OpenApiSplitManager createSplitManager(OpenApiConfig config, OpenApiSpec spec)
+    private static OpenApiSplitManager createSplitManager(OpenApiConfig config)
     {
         TestingHttpClient httpClient = new TestingHttpClient(request -> {
             throw new AssertionError("Unexpected request to " + request.getUri());
         });
-        OpenApiServers servers = new OpenApiServers(config, spec);
-        OpenApiClient client = new OpenApiClient(config, new CatalogName("test"), httpClient, new Authentication(new CatalogCredentials(config), spec, servers, httpClient), new CatalogCredentials(config), new ExtraCredentialProvider(config), spec, servers);
-        return new OpenApiSplitManager(spec, client, TestingNodeManager.create(), config);
+        SpecLoader specLoader = new SpecLoader(config, new CatalogName("test"), new CatalogCredentials(config), new ExtraCredentialProvider(config), httpClient, httpClient, httpClient);
+        return new OpenApiSplitManager(specLoader, TestingNodeManager.create(), config);
     }
 
     private static ConnectorSession createSession(OpenApiConfig config, Map<String, Object> sessionProperties)

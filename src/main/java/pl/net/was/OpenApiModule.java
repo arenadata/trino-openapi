@@ -17,7 +17,6 @@ package pl.net.was;
 import com.google.inject.Binder;
 import io.airlift.configuration.AbstractConfigurationAwareModule;
 import io.airlift.units.DataSize;
-import pl.net.was.authentication.Authentication;
 import pl.net.was.authentication.CatalogCredentials;
 import pl.net.was.authentication.ExtraCredentialProvider;
 import pl.net.was.authentication.OpenApiAuthenticationClient;
@@ -34,20 +33,16 @@ public class OpenApiModule
     protected void setup(Binder binder)
     {
         binder.bind(OpenApiConnector.class).in(SINGLETON);
-        binder.bind(OpenApiMetadata.class).in(SINGLETON);
+        binder.bind(SpecLoader.class).in(SINGLETON);
         binder.bind(OpenApiSplitManager.class).in(SINGLETON);
         binder.bind(OpenApiRecordSetProvider.class).in(SINGLETON);
         binder.bind(OpenApiPageSinkProvider.class).in(SINGLETON);
-        binder.bind(OpenApiClient.class).in(SINGLETON);
         binder.bind(OpenApiSessionProperties.class).in(SINGLETON);
         configBinder(binder).bindConfig(OpenApiConfig.class);
 
-        binder.bind(OpenApiSpec.class).in(SINGLETON);
         // the parser didn't limit the size of the spec when it loaded it, and specs of large APIs exceed the default limit
         httpClientBinder(binder).bindHttpClient("openApiSpec", ForOpenApiSpec.class)
                 .withConfigDefaults(config -> config.setMaxResponseContentLength(DataSize.of(1, GIGABYTE)));
-        binder.bind(OpenApiServers.class).in(SINGLETON);
-        binder.bind(Authentication.class).in(SINGLETON);
         binder.bind(CatalogCredentials.class).in(SINGLETON);
         binder.bind(ExtraCredentialProvider.class).in(SINGLETON);
         // the max-response-size catalog property limits responses after they're decompressed, also the ones that are not compressed,

@@ -839,8 +839,10 @@ Hidden columns don't appear in `SELECT *`, but can be selected and filtered:
   resource of a row in `UPDATE` and `DELETE`;
 * pagination parameters, like the page number and page size;
 * response fields next to the results at `resultsPath`, like the total number
-  of results, unless another operation returns them as a field of its results;
-  every row has the value from the response of its page.
+  of results, unless another operation returns them as a field of its results,
+  or the operation's `x-unwrap` extension includes them, see
+  [Unwrapping results](#unwrapping-results); every row has the value from the
+  response of its page.
 
 ## Data types
 
@@ -995,10 +997,40 @@ list, means there are no rows, so it also ends pagination like an empty page.
 If you can't change the API to include the extension in its specification, save
 the specification locally and edit it.
 
+## Unwrapping results
+
+The `x-unwrap` extension of an operation is another way to set `resultsPath`,
+kept for specs that already use it. Every element of the array in the
+top-level field set in `resultParam` is a row, and `includeRoot` decides if the
+other top-level fields of the response are visible columns, with the same value
+in every row of a response, or hidden ones, like the fields next to the results
+at `resultsPath`:
+
+```yaml
+paths:
+  /orders:
+    get:
+      responses:
+        # ...
+      x-unwrap:
+        resultParam: "$response.body#/items"
+        includeRoot: true
+```
+
+| Property      | Description                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `resultParam` | JSON pointer to a top-level field of the response holding the results, like `$response.body#/items`; required     |
+| `includeRoot` | `true`, the default, to make the other top-level fields visible columns, or `false` to hide them; can be a string |
+
+When the response is an array of such objects, every one of them adds the rows
+of its own results, with its own values of the other fields. If the `x-trino`
+extension of the operation also sets `resultsPath`, it must point to the same
+field. Loading the spec fails otherwise.
+
 ## Pagination
 
 The connector supports page number pagination: when `pageParam` is set and the
-query doesn't filter on the page number, it requests page 1, 2, and so on, until
+query doesn't filter on the page number, it requests page 0, 1, and so on, until
 one of these happens:
 
 * a page is empty;
@@ -1026,6 +1058,13 @@ Pagination never guesses from page contents. If none of these apply, for
 example when the server returns the last page for every page number past it and
 declares no page size or total, the query makes requests until it's cancelled.
 Set `maxPages` for such servers.
+
+Pages are numbered from 0, like in Spring Data REST APIs. A query that filters
+on the page number sends its value as is. Set `totalResultsPath` of such APIs
+to `$response.body#/totalElements`, not to
+`numberOfElements`, which is the number of results in the current page: the
+connector stops after reading as many results as the value at
+`totalResultsPath`, so it would read only the first page.
 
 A query with `ORDER BY` and `LIMIT` on a single column also stops pagination
 after reading enough rows, when the column is in `sortValues`, so the server

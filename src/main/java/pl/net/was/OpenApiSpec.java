@@ -786,6 +786,11 @@ public class OpenApiSpec
                 table.getSchemaTableName()));
     }
 
+    public String getSpecHash()
+    {
+        return specHash;
+    }
+
     public Set<String> getSchemaNames()
     {
         return schemaNames;
@@ -932,17 +937,30 @@ public class OpenApiSpec
         List<Parameter> parameters = getParameters(pathParameters, op);
         List<OpenApiColumn> result = new ArrayList<>();
 
-        Map<String, String> specExtension = op.getExtensions() == null ?
-                ImmutableMap.of() :
-                getMapOfStrings(requireNonNullElse(
-                        op.getExtensions().get(SPEC_EXTENSION),
-                        requireNonNullElse(op.getExtensions().get(LEGACY_SPEC_EXTENSION), ImmutableMap.of())));
+        Optional<UnwrapExtension> unwrapExtension = UnwrapExtension.of(new HttpPath(method, path), op);
+        Map<String, String> specExtension = withUnwrapResultsPath(
+                new HttpPath(method, path),
+                op.getExtensions() == null ?
+                        ImmutableMap.of() :
+                        getMapOfStrings(requireNonNullElse(
+                                op.getExtensions().get(SPEC_EXTENSION),
+                                requireNonNullElse(op.getExtensions().get(LEGACY_SPEC_EXTENSION), ImmutableMap.of()))),
+                unwrapExtension);
         JsonPointer resultsPointer;
         try {
             resultsPointer = parseJsonPointer(specExtension.get(PAGINATION_RESULTS_PATH));
         }
         catch (IllegalArgumentException e) {
             throw new TrinoException(OPENAPI_INVALID_SPEC, "Invalid value of %s: %s. %s".formatted(PAGINATION_RESULTS_PATH, specExtension.get(PAGINATION_RESULTS_PATH), e.getMessage()), e);
+        }
+        if (unwrapExtension.isPresent()) {
+            checkSpec(
+                    resultsPointer.getMatchingProperty() != null && JsonPointer.empty().equals(resultsPointer.tail()),
+                    "Invalid value of %s of the %s extension of %s: %s, it must point to a field of the top-level object",
+                    UnwrapExtension.RESULT_PARAM,
+                    UnwrapExtension.NAME,
+                    new HttpPath(method, path),
+                    unwrapExtension.get().resultsPath());
         }
 
         Schema<?> schema = getResponseSchema(new HttpPath(method, path), op);
@@ -969,7 +987,10 @@ public class OpenApiSpec
                     .filter(Optional::isPresent)
                     // fields next to the results, like the total number of results, describe pages, not rows
                     .map(column -> hasEnvelope
-                            ? OpenApiColumn.builderFrom(column.get()).setIsHidden(true).setEnvelopePaths(Set.of(new HttpPath(method, path))).build()
+                            ? OpenApiColumn.builderFrom(column.get())
+                              .setIsHidden(!unwrapExtension.map(UnwrapExtension::includeRoot).orElse(false))
+                              .setEnvelopePaths(Set.of(new HttpPath(method, path)))
+                              .build()
                             : column.get())
                     .forEach(result::add);
             if (entrySchema.isPresent()) {
@@ -1964,7 +1985,43 @@ public class OpenApiSpec
 
     private Map<HttpPath, JsonPointer> resultsPointers(PathItem pathItem, String path)
     {
-        return pointers(pathItem, path, PAGINATION_RESULTS_PATH);
+        return pathItem.readOperationsMap().entrySet().stream()
+                .map(entry -> {
+                    HttpPath httpPath = new HttpPath(entry.getKey(), path);
+                    Map<String, String> specExtension = getMapOfStrings(entry.getValue().getExtensions() == null ? null : entry.getValue().getExtensions().get(SPEC_EXTENSION));
+                    return Map.entry(httpPath, withUnwrapResultsPath(httpPath, specExtension, UnwrapExtension.of(httpPath, entry.getValue())));
+                })
+                .filter(entry -> entry.getValue().containsKey(PAGINATION_RESULTS_PATH))
+                .collect(toImmutableMap(Map.Entry::getKey, entry -> pointer(entry.getValue(), PAGINATION_RESULTS_PATH)));
+    }
+
+    /**
+     * Returns the {@code x-trino} extension of an operation with {@code resultsPath} set from its {@code x-unwrap} extension,
+     * which can only declare the same results as {@code resultsPath}, if both are set.
+     */
+    private static Map<String, String> withUnwrapResultsPath(HttpPath httpPath, Map<String, String> specExtension, Optional<UnwrapExtension> unwrapExtension)
+    {
+        if (unwrapExtension.isEmpty()) {
+            return specExtension;
+        }
+        Map<String, String> unwrapResultsPath = ImmutableMap.of(PAGINATION_RESULTS_PATH, unwrapExtension.get().resultsPath());
+        if (!specExtension.containsKey(PAGINATION_RESULTS_PATH)) {
+            return ImmutableMap.<String, String>builder()
+                    .putAll(specExtension)
+                    .putAll(unwrapResultsPath)
+                    .buildOrThrow();
+        }
+        checkSpec(
+                pointer(specExtension, PAGINATION_RESULTS_PATH).equals(pointer(unwrapResultsPath, PAGINATION_RESULTS_PATH)),
+                "Invalid %s extension of %s: %s must be the same as %s of the %s extension, got %s and %s",
+                UnwrapExtension.NAME,
+                httpPath,
+                UnwrapExtension.RESULT_PARAM,
+                PAGINATION_RESULTS_PATH,
+                SPEC_EXTENSION,
+                unwrapExtension.get().resultsPath(),
+                specExtension.get(PAGINATION_RESULTS_PATH));
+        return specExtension;
     }
 
     private Map<HttpPath, Pagination> paginations(PathItem pathItem, String path)

@@ -32,37 +32,40 @@ import java.util.Optional;
 public class OpenApiPageSinkProvider
         implements ConnectorPageSinkProvider
 {
-    private final OpenApiClient client;
-    private final OpenApiSpec spec;
+    private final SpecLoader specLoader;
 
     @Inject
-    OpenApiPageSinkProvider(OpenApiClient client, OpenApiSpec spec)
+    OpenApiPageSinkProvider(SpecLoader specLoader)
     {
-        this.client = client;
-        this.spec = spec;
+        this.specLoader = specLoader;
     }
 
     @Override
     public ConnectorPageSink createPageSink(ConnectorTransactionHandle transactionHandle, ConnectorSession session, ConnectorOutputTableHandle tableHandle, Optional<ConnectorTableCredentials> tableCredentials, ConnectorPageSinkId pageSinkId)
     {
-        return new OpenApiPageSink(client, session, checkSameSpec((OpenApiOutputTableHandle) tableHandle));
+        OpenApiOutputTableHandle table = (OpenApiOutputTableHandle) tableHandle;
+        return new OpenApiPageSink(client(table), session, table);
     }
 
     @Override
     public ConnectorPageSink createPageSink(ConnectorTransactionHandle transactionHandle, ConnectorSession session, ConnectorInsertTableHandle tableHandle, Optional<ConnectorTableCredentials> tableCredentials, ConnectorPageSinkId pageSinkId)
     {
-        return new OpenApiPageSink(client, session, checkSameSpec((OpenApiOutputTableHandle) tableHandle));
+        OpenApiOutputTableHandle table = (OpenApiOutputTableHandle) tableHandle;
+        return new OpenApiPageSink(client(table), session, table);
     }
 
     @Override
     public ConnectorMergeSink createMergeSink(ConnectorTransactionHandle transactionHandle, ConnectorSession session, ConnectorMergeTableHandle tableHandle, Optional<ConnectorTableCredentials> tableCredentials, ConnectorPageSinkId pageSinkId, MemoryContext memoryContext)
     {
-        return new OpenApiMergeSink(client, session, checkSameSpec((OpenApiOutputTableHandle) tableHandle));
+        OpenApiOutputTableHandle table = (OpenApiOutputTableHandle) tableHandle;
+        return new OpenApiMergeSink(client(table), session, table);
     }
 
-    private OpenApiOutputTableHandle checkSameSpec(OpenApiOutputTableHandle tableHandle)
+    /**
+     * Returns the client of the spec the written table was planned with, see {@link SpecLoader}.
+     */
+    private OpenApiClient client(OpenApiOutputTableHandle tableHandle)
     {
-        spec.checkSameSpec(tableHandle.getTableHandle());
-        return tableHandle;
+        return specLoader.forTable(tableHandle.getTableHandle()).client();
     }
 }

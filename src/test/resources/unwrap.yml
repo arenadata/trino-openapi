@@ -1,0 +1,114 @@
+openapi: 3.0.3
+info:
+  title: Unwrap
+  description: Endpoints with the x-unwrap extension, returning objects or arrays of objects with the results in a field
+  version: 1.0.0
+paths:
+  /unwrap:
+    get:
+      responses:
+        "200":
+          description: Results next to the fields included in every row
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unwrap"
+      x-unwrap:
+        resultParam: "$response.body#/rootArray"
+        includeRoot: "true"
+  /unwrapWoHead:
+    get:
+      responses:
+        "200":
+          description: Results next to hidden fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unwrap"
+      x-unwrap:
+        resultParam: "$response.body#/rootArray"
+        includeRoot: "false"
+  /unwrapArray:
+    get:
+      responses:
+        "200":
+          description: Objects with results next to the fields included in every row
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Unwrap"
+      x-unwrap:
+        resultParam: "$response.body#/rootArray"
+        includeRoot: "true"
+  /unwrapArrayWoHead:
+    get:
+      responses:
+        "200":
+          description: Objects with results next to hidden fields
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Unwrap"
+      x-unwrap:
+        resultParam: "$response.body#/rootArray"
+        includeRoot: false
+  /unwrapDefault:
+    get:
+      responses:
+        "200":
+          description: Results next to fields included by default
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unwrap"
+      x-unwrap:
+        resultParam: rootArray
+  /unwrapWithResultsPath:
+    get:
+      responses:
+        "200":
+          description: Results declared by both extensions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unwrap"
+      x-trino:
+        resultsPath: "$response.body#/rootArray"
+      x-unwrap:
+        resultParam: "$response.body#/rootArray"
+components:
+  schemas:
+    Unwrap:
+      type: object
+      properties:
+        common1:
+          type: string
+        common2:
+          type: string
+        rootArray:
+          type: array
+          items:
+            $ref: "#/components/schemas/Wrapped"
+    Wrapped:
+      type: object
+      properties:
+        wrappedCommon1:
+          type: string
+        wrappedCommon2:
+          type: integer
+          format: int32
+        wrappedCommon3:
+          type: array
+          items:
+            $ref: "#/components/schemas/WrappedChild"
+    WrappedChild:
+      type: object
+      properties:
+        wrappedChild1:
+          type: string
+        wrappedChild2:
+          type: string

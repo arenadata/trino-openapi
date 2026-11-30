@@ -25,6 +25,7 @@ import java.util.Set;
 
 import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static com.google.common.collect.Sets.difference;
+import static io.trino.testing.TestingConnectorSession.SESSION;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -64,11 +65,17 @@ class TestOpenApiConnectorFactory
     {
         URL spec = requireNonNull(getClass().getClassLoader().getResource("echo.yml"));
 
-        assertThatThrownBy(() -> new OpenApiConnectorFactory().create(
+        Connector connector = new OpenApiConnectorFactory().create(
                 "test",
                 Map.of("spec-location", spec.getFile()),
-                new TestingConnectorContext()))
-                .hasMessageContaining("The spec doesn't declare any servers, so set base-uri");
+                new TestingConnectorContext());
+        try {
+            assertThatThrownBy(() -> connector.getMetadata(SESSION, OpenApiTransactionHandle.INSTANCE))
+                    .hasMessageContaining("The spec doesn't declare any servers, so set base-uri");
+        }
+        finally {
+            connector.shutdown();
+        }
     }
 
     private static Set<Thread> httpClientThreads()
