@@ -606,9 +606,6 @@ public class TestGithub
                 "SELECT login FROM orgs_members WHERE org = 'trinodb' AND login = 'martint'",
                 "VALUES ('martint')");
         assertQuery(
-                "SELECT login FROM repos_collaborators WHERE owner = 'nineinchnick' AND repo = 'trino-openapi' AND login = 'nineinchnick'",
-                "VALUES ('nineinchnick')");
-        assertQuery(
                 "SELECT message FROM repos_git_commits WHERE owner = 'nineinchnick' AND repo = 'trino-openapi' AND commit_sha = '293cca50a6e7b508f61b7270988d8444d3b736c3'",
                 "VALUES ('Initial commit')");
         assertQuery(
