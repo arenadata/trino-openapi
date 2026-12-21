@@ -463,6 +463,32 @@ def list_item(page: int = None, per_page: int = None) -> Results:
         total_results=len(items))
 
 
+# the following endpoints declare where their page numbers start, and the connector must follow it
+@router.get("/zero_items")
+def list_zero_based_items(page: int = 0, per_page: int = 1) -> Results:
+    values = [Item(id=str(index), name=f"Item {index}", price=float(index)) for index in range(12)]
+    offset = page * per_page
+    return Results(results=values[offset:offset+per_page], total_results=len(values))
+
+
+@router.get("/unannotated_items")
+def list_unannotated_zero_based_items(page: int = None, per_page: int = 1) -> Results:
+    return list_zero_based_items(page or 0, per_page)
+
+
+@router.get("/one_based_items")
+def list_one_based_items(page: int = Query(default=1, ge=1), per_page: int = 1) -> Results:
+    offset = (page - 1) * per_page
+    return Results(results=list(items.values())[offset:offset+per_page], total_results=len(items))
+
+
+@router.get("/minimum_items")
+def list_minimum_based_items(page: int = Query(default=None, ge=1), per_page: int = 1) -> Results:
+    if page is None:
+        raise HTTPException(status_code=400, detail="page is required")
+    return list_one_based_items(page, per_page)
+
+
 @router.get("/writable_items")
 def list_writable_items(page: int = 0, per_page: int = 1, sort: str = None, direction: str = "asc") -> list[Item]:
     results = list(items.values())
@@ -1166,6 +1192,13 @@ def custom_openapi():
         "totalResultsPath": "$response.body#/total_results",
         "strideSplits": 3,
     }
+    for path in ["/zero_items", "/unannotated_items", "/one_based_items", "/minimum_items"]:
+        openapi_schema["paths"][path]["get"]["x-trino"] = {
+            "pageParam": "page",
+            "limitParam": "per_page",
+            "resultsPath": "$response.body#/results",
+            "totalResultsPath": "$response.body#/total_results",
+        }
     openapi_schema["paths"]["/writable_items"]["get"]["x-trino"] = {
         "pageParam": "page",
         "limitParam": "per_page",

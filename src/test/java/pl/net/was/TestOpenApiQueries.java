@@ -1032,6 +1032,24 @@ public class TestOpenApiQueries
     }
 
     @Test
+    public void zeroBasedPagination()
+    {
+        for (String table : List.of("zero_items", "unannotated_items")) {
+            assertQuery("SELECT name FROM fastapi.default.%s LIMIT 7".formatted(table),
+                    "VALUES 'Item 0', 'Item 1', 'Item 2', 'Item 3', 'Item 4', 'Item 5', 'Item 6'");
+            assertQuery("SELECT count(*) FROM fastapi.default.%s".formatted(table), "VALUES 12");
+        }
+    }
+
+    @Test
+    public void oneBasedPagination()
+    {
+        assertQuery("SELECT name, page FROM fastapi.default.one_based_items", "VALUES ('Portal Gun', 1), ('Plumbus', 2)");
+        assertQuery("SELECT name, page FROM fastapi.default.minimum_items", "VALUES ('Portal Gun', 1), ('Plumbus', 2)");
+        assertQuery("SELECT name FROM fastapi.default.one_based_items LIMIT 1", "VALUES 'Portal Gun'");
+    }
+
+    @Test
     public void itemsWithPageNumbers()
     {
         assertQuery(

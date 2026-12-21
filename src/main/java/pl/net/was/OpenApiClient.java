@@ -468,7 +468,20 @@ public class OpenApiClient
      */
     private static OpenApiTableHandle withPageNumber(OpenApiTableHandle table, OpenApiColumn pageColumn, long page)
     {
-        return withPage(table, pageColumn, page - 1);
+        return withPage(table, pageColumn, firstPage(pageColumn) + page - 1);
+    }
+
+    // the first page follows the numeric default of the page parameter, then its minimum, and otherwise it's 0
+    private static long firstPage(OpenApiColumn pageColumn)
+    {
+        Schema<?> schema = pageColumn.getSourceType();
+        if (schema.getDefault() instanceof Number defaultPage) {
+            return new BigDecimal(defaultPage.toString()).longValueExact();
+        }
+        if (schema.getMinimum() != null) {
+            return schema.getMinimum().longValueExact();
+        }
+        return 0;
     }
 
     private static OpenApiTableHandle withPage(OpenApiTableHandle table, OpenApiColumn pageColumn, long page)
